@@ -811,6 +811,7 @@ def cookie_sync(is_silent):
         p_dialog.create('Elementum [COLOR FFFF6B00]Burst[/COLOR]', translation(32166))
 
     content = None
+    err = None
     try:
         if cookie_sync_gist_id:
             content = cookie_gist_content(cookie_sync_gist_id)
@@ -823,9 +824,10 @@ def cookie_sync(is_silent):
                 content = cookie_gist_content(gists[0]["id"])
     except Exception as e:
         log.error("Gist fetch failed with: %s" % (repr(e)))
+        err = str(e)
 
     if content is None:
-        err = "Could not fetch gist for cookie-sync"
+        err = err or "Could not fetch gist for cookie-sync"
         log.error(err)
 
         if not is_silent:
@@ -906,7 +908,7 @@ def cookie_push():
 
         log.info("Pushing changed cookies to Gist for: %s" % (", ".join(changed)))
         gist_id = get_setting("cookie_sync_gist_id", str)
-        resp = requests.patch("https://api.github.com/gists/%s" % (gist_id), headers=github_headers(), json={"files": {cookie_sync_filename: {"content": json.dumps(cookie_sync_data)}}}, timeout=10)
+        resp = github_request('PATCH', "https://api.github.com/gists/%s" % (gist_id), json={"files": {cookie_sync_filename: {"content": json.dumps(cookie_sync_data)}}})
         if resp.status_code != 200:
             log.error("Gist update failed with status %d: %s" % (resp.status_code, resp.text))
     except Exception as e:
@@ -921,12 +923,39 @@ def set_setting_if_changed(key, value):
 def github_headers(token=None):
     return {'Authorization': 'Bearer %s' % (token or cookie_sync_token), 'Accept': 'application/vnd.github+json'}
 
-def cookie_list_gists(token=None):
+def github_request(method, url, **kwargs):
+    """ GitHub API request with the stored token. GitHub expires tokens after 8 hours, an expired one is renewed with the refresh token and the request is sent again """
+    resp = requests.request(method, url, headers=github_headers(), timeout=10, **kwargs)
+    if resp.status_code != 401:
+        return resp
+
+    refresh_token = get_setting("cookie_sync_refresh_token", str)
+    renewed = {}
+    if refresh_token:
+        # Device flow tokens are renewed without the client secret
+        renewed = requests.post("https://github.com/login/oauth/access_token", data={'client_id': GITHUB_CLIENT_ID, 'grant_type': 'refresh_token', 'refresh_token': refresh_token}, headers={'Accept': 'application/json'}, timeout=10).json()
+    if not renewed.get('access_token'):
+        log.error("GitHub request failed with status 401: %s, token refresh: %s" % (resp.text, renewed.get('error_description') or renewed.get('error') or "no refresh token"))
+        raise Exception("GitHub sign-in has expired, sign in with GitHub again in Settings")
+
+    log.info("Renewed expired GitHub token")
+    save_github_token(renewed)
+    return requests.request(method, url, headers=github_headers(), timeout=10, **kwargs)
+
+def save_github_token(token):
+    """ Stores the token response of GitHub, refresh token is empty for tokens that do not expire """
+    global cookie_sync_token
+    # The refresh token works only once, the renewed one replaces it
+    set_setting('cookie_sync_refresh_token', token.get('refresh_token', ''))
+    set_setting('cookie_sync_token', token['access_token'])
+    cookie_sync_token = token['access_token']
+
+def cookie_list_gists():
     """ Returns Gists having the cookies file, most recently updated first """
     gists = []
     # Gists list is paginated, the first page alone misses the file for users with many gists
     for page in range(1, 11):
-        resp = requests.get("https://api.github.com/gists", headers=github_headers(token), params={'per_page': 100, 'page': page}, timeout=10)
+        resp = github_request('GET', "https://api.github.com/gists", params={'per_page': 100, 'page': page})
         items = resp.json()
         if not isinstance(items, list) or not items:
             if resp.status_code != 200:
@@ -935,9 +964,9 @@ def cookie_list_gists(token=None):
         gists.extend(item for item in items if any(v.get("filename") == cookie_sync_filename for v in item.get("files", {}).values()))
     return sorted(gists, key=lambda g: g.get("updated_at", ""), reverse=True)
 
-def cookie_gist_content(gist_id, token=None):
+def cookie_gist_content(gist_id):
     """ Returns content of the cookies file in the Gist, None if there is no such Gist or file """
-    resp = requests.get("https://api.github.com/gists/%s" % (gist_id), headers=github_headers(token), timeout=10)
+    resp = github_request('GET', "https://api.github.com/gists/%s" % (gist_id))
     if resp.status_code != 200:
         log.error("Gist get failed with status %d: %s" % (resp.status_code, resp.text))
         return None
@@ -1002,7 +1031,7 @@ def github_device_auth():
     """ Authorizes in GitHub with OAuth device flow, user enters the code on any other device
 
     Returns:
-        str: Access token, None if cancelled
+        dict: Token response with access and refresh tokens, None if cancelled
     """
     if not GITHUB_CLIENT_ID:
         raise Exception("GitHub Client ID is not configured")
@@ -1030,7 +1059,7 @@ def github_device_auth():
 
             token = requests.post("https://github.com/login/oauth/access_token", data={'client_id': GITHUB_CLIENT_ID, 'device_code': code['device_code'], 'grant_type': 'urn:ietf:params:oauth:grant-type:device_code'}, headers=accept, timeout=10).json()
             if token.get('access_token'):
-                return token['access_token']
+                return token
             error = token.get('error')
             if error == 'slow_down':
                 interval = int(token.get('interval', interval + 5))
@@ -1082,12 +1111,11 @@ def select_languages_steps():
     set_setting('language_priority', ','.join(codes[i] for i in index) if 0 < len(index) < len(codes) else 'all')
 
 def cookie_sync_setup_steps():
-    global cookie_sync_token
     token = github_device_auth()
     if not token:
         return
 
-    resp = requests.get("https://api.github.com/user", headers=github_headers(token), timeout=10)
+    resp = requests.get("https://api.github.com/user", headers=github_headers(token['access_token']), timeout=10)
     if resp.status_code != 200:
         raise Exception("GitHub user request failed with status %d" % (resp.status_code))
     login = resp.json().get("login", "")
@@ -1096,9 +1124,8 @@ def cookie_sync_setup_steps():
     if login != get_setting("cookie_sync_user", str):
         set_setting('cookie_sync_gist_id', '')
         set_setting('cookie_sync_info', '')
-    set_setting('cookie_sync_token', token)
+    save_github_token(token)
     set_setting('cookie_sync_user', login)
-    cookie_sync_token = token
 
     cookie_select_gist()
 
