@@ -6,6 +6,9 @@ script.elementum.burst changelog
    their parser expressions had a syntax error.
  - Every provider in providers.json also has a "builtin" part, which
    Elementum's own built-in search reads. Burst ignores it.
+ - Cookie sync keeps working after 8 hours: GitHub now expires sign-in
+   tokens, and Burst renews them by itself (#506). Thanks to @Merzavetss.
+   Sign in with GitHub once more to get a token that can be renewed.
 
 [B]v0.0.102[/B] - 2026-11-06
  - New "Season and episode" filtering setting, off by default: episode
