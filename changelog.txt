@@ -1,7 +1,7 @@
 script.elementum.burst changelog
 ===============
 
-[B]v0.0.103[/B] - 2026-11-17
+[B]v0.0.103[/B] - 2026-12-04
  - Fix MyXZ seeds, peers and size, and TorrentDay seeds, peers and size:
    their parser expressions had a syntax error.
  - Every provider in providers.json also has a "builtin" part, which
@@ -9,6 +9,8 @@ script.elementum.burst changelog
  - Cookie sync keeps working after 8 hours: GitHub now expires sign-in
    tokens, and Burst renews them by itself (#506). Thanks to @Merzavetss.
    Sign in with GitHub once more to get a token that can be renewed.
+ - When the GitHub sign-in cannot be renewed, cookie sync asks you to
+   sign in again, instead of "Could not fetch gist for cookie-sync".
 
 [B]v0.0.102[/B] - 2026-11-06
  - New "Season and episode" filtering setting, off by default: episode
