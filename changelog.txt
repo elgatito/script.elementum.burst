@@ -1,6 +1,13 @@
 script.elementum.burst changelog
 ===============
 
+[B]v0.0.104[/B] - 2026-12-13
+ - BitSearch: fixed torrent links, the site redesign moved the magnet
+   link, so results opened the comments page and failed to play (#507).
+   Thanks to @MichaelAndoid.
+ - Zamunda and Zelka are disabled: their domains were seized (#508).
+   Thanks to @Neo2SHYAlien.
+
 [B]v0.0.103[/B] - 2026-12-04
  - Fix MyXZ seeds, peers and size, and TorrentDay seeds, peers and size:
    their parser expressions had a syntax error.
