@@ -995,13 +995,13 @@
         "movie_query": "",
         "name": "BitSearch",
         "parser": {
-            "infohash": "item(tag='a', attribute='href', order=3, divider=('&', 0)).replace('magnet:?xt=urn:btih:', '')",
+            "infohash": "item(tag='a', attribute='href', order=0, divider=('&', 0)).replace('magnet:?xt=urn:btih:', '')",
             "name": "item(tag='a', order=1)",
             "peers": "item.find_once(tag='div', select=('class', 'items-center'), order=3).find_once(tag='span', select=('class', 'font-medium'), order=2).text()",
             "row": "find_all(tag='div', select=('class', 'items-start'))",
             "seeds": "item.find_once(tag='div', select=('class', 'items-center'), order=3).find_once(tag='span', select=('class', 'font-medium'), order=1).text()",
             "size": "item.find_once(tag='div', select=('class', 'mb-3')).find_once(tag='span', select=('class', 'items-center'), order=2).text()",
-            "torrent": "item(tag='a', attribute='href', order=3)"
+            "torrent": "item(tag='a', attribute='href', order=0)"
         },
         "predefined": false,
         "private": false,
@@ -1030,7 +1030,7 @@
                             "&",
                             0
                         ],
-                        "nth": 3,
+                        "nth": 0,
                         "tag": "a"
                     },
                     "new": "",
@@ -1141,7 +1141,7 @@
                 },
                 "torrent": {
                     "attr": "href",
-                    "nth": 3,
+                    "nth": 0,
                     "tag": "a"
                 }
             }
