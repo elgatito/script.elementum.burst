@@ -4,8 +4,6 @@ set -e
 
 TAG=$(git describe --tags)
 
-git checkout master
-
 rm -f *.zip
 
 sudo -S true
