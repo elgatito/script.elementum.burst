@@ -114,7 +114,7 @@ The script also converts a file of your own providers, so Elementum can search t
 
 ### Release
 
-Release is done by running `release.sh` script, that collects zip artifacts and push it as a release (if we are on the tag).
+Release is done by running `release.sh` script, that collects zip artifacts and push it as a release (if we are on the tag). The description of the release is the section of its version in `changelog.txt`.
 
 *Note*: Tag version should be the same as the plugin version in `addon.xml`.
 
